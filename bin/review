@@ -1,0 +1,125 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use LaravelAiReviewer\Config;
+use LaravelAiReviewer\Diff\DiffParser;
+use LaravelAiReviewer\Llm\FakeClient;
+use LaravelAiReviewer\Llm\OpenAiCompatibleClient;
+use LaravelAiReviewer\Output\ConsoleReporter;
+use LaravelAiReviewer\Prompt\PromptBuilder;
+use LaravelAiReviewer\Review\Finding;
+use LaravelAiReviewer\Review\Reviewer;
+
+$root = dirname(__DIR__);
+require $root . '/vendor/autoload.php';
+
+const USAGE = <<<TXT
+Usage:
+  git diff main...HEAD | php bin/review [options]
+  php bin/review --diff=changes.patch [options]
+  php bin/review --base=origin/main [options]
+
+Options:
+  --diff=FILE       Read a unified diff from FILE (default: stdin)
+  --base=REF        Review the output of git diff REF...HEAD in the current directory
+  --rules=FILE      Rules checklist (default: rules/laravel.md)
+  --format=FORMAT   text (default) or json
+  --fail-on=LEVEL   Exit with code 1 if a finding is at/above: info|low|medium|high|critical
+  --dry-run         Use a fake model (no network, no API requests)
+  --help            Show this help
+
+Environment (or .env): LLM_BASE_URL, LLM_MODEL, LLM_API_KEY, LLM_JSON_MODE
+
+TXT;
+
+$opts = getopt('', ['diff:', 'base:', 'rules:', 'format:', 'fail-on:', 'dry-run', 'help']);
+
+if (isset($opts['help'])) {
+    fwrite(STDOUT, USAGE);
+    exit(0);
+}
+
+if (isset($opts['diff'])) {
+    $diffText = is_file((string) $opts['diff']) ? file_get_contents((string) $opts['diff']) : false;
+    if ($diffText === false) {
+        fwrite(STDERR, "Cannot read diff file: {$opts['diff']}\n");
+        exit(2);
+    }
+} elseif (isset($opts['base'])) {
+    $diffText = shell_exec('git diff --unified=5 ' . escapeshellarg($opts['base'] . '...HEAD') . ' 2>&1');
+    if (! is_string($diffText)) {
+        fwrite(STDERR, "git diff failed\n");
+        exit(2);
+    }
+} elseif (! stream_isatty(STDIN)) {
+    $diffText = stream_get_contents(STDIN);
+} else {
+    fwrite(STDERR, USAGE);
+    exit(2);
+}
+
+$failOn = isset($opts['fail-on']) ? strtolower((string) $opts['fail-on']) : null;
+if ($failOn !== null && ! isset(Finding::SEVERITIES[$failOn])) {
+    fwrite(STDERR, "Invalid --fail-on level: {$failOn}\n");
+    exit(2);
+}
+
+$format = (string) ($opts['format'] ?? 'text');
+$config = Config::load($root);
+
+if (isset($opts['dry-run'])) {
+    $llm = new FakeClient(function (string $system, string $user): string {
+        $line = preg_match('/^\s*(\d+) \+ /m', $user, $m) ? (int) $m[1] : 1;
+
+        return json_encode(['findings' => [[
+            'line' => $line,
+            'severity' => 'info',
+            'category' => 'dry-run',
+            'title' => 'Dry run: no model was called',
+            'explanation' => 'This finding comes from the fake client and only proves the pipeline works.',
+            'suggestion' => 'Set LLM_BASE_URL and LLM_MODEL, then run without --dry-run.',
+        ]]]);
+    });
+} else {
+    $llm = new OpenAiCompatibleClient(
+        $config->get('LLM_BASE_URL', 'http://localhost:11434/v1'),
+        $config->get('LLM_MODEL', 'qwen2.5-coder:7b'),
+        $config->get('LLM_API_KEY') ?: null,
+        $config->get('LLM_JSON_MODE', '1') !== '0',
+    );
+}
+
+try {
+    $prompts = PromptBuilder::fromFile((string) ($opts['rules'] ?? $root . '/rules/laravel.md'));
+} catch (InvalidArgumentException $e) {
+    fwrite(STDERR, $e->getMessage() . "\n");
+    exit(2);
+}
+
+$files = (new DiffParser())->parse((string) $diffText);
+
+if ($files === []) {
+    fwrite(STDERR, "No changes found in the diff.\n");
+    exit(0);
+}
+
+$result = (new Reviewer($llm, $prompts))->review($files, function (string $path) use ($format): void {
+    if ($format !== 'json') {
+        fwrite(STDERR, "Reviewing {$path}...\n");
+    }
+});
+
+$reporter = new ConsoleReporter(stream_isatty(STDOUT) && getenv('NO_COLOR') === false);
+fwrite(STDOUT, $format === 'json' ? $reporter->renderJson($result) : $reporter->render($result));
+
+if ($result->filesReviewed > 0 && count($result->errors) === $result->filesReviewed) {
+    exit(2); // every file failed: a tool error, not a clean review
+}
+
+if ($failOn !== null && $result->highestRank() >= Finding::SEVERITIES[$failOn]) {
+    exit(1);
+}
+
+exit(0);
