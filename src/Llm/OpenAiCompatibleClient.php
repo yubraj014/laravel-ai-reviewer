@@ -49,6 +49,7 @@ final class OpenAiCompatibleClient implements LlmClient
             $retryable = $error !== null || $status === 429 || $status >= 500;
 
             if ($retryable && $attempt < $this->maxRetries) {
+                fwrite(STDERR, sprintf("[llm] attempt %d failed (%s), retrying...\n", $attempt + 1, $error ?? "HTTP {$status}"));
                 usleep($this->retryBaseMs * (2 ** $attempt) * 1000);
                 continue;
             }
