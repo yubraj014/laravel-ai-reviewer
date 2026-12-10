@@ -1,0 +1,5 @@
+[
+    {"id": "VULN-01", "file": "src/app/Http/Controllers/PostController.php", "keywords": ["sql"]},
+    {"id": "BONUS-validation", "file": "src/app/Http/Controllers/PostController.php", "keywords": ["validat"]},
+    {"id": "BONUS-unbounded", "file": "src/app/Http/Controllers/PostController.php", "keywords": ["pagina", "unbounded", "limit"]}
+]

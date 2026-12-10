@@ -1,0 +1,57 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+if ($argc < 3) {
+    fwrite(STDERR, "Usage: bin/score findings.json expected.json [cleanFile ...]\n");
+    exit(2);
+}
+
+$found = json_decode((string) file_get_contents($argv[1]), true)['findings'] ?? [];
+$expected = json_decode((string) file_get_contents($argv[2]), true) ?? [];
+$cleanFiles = array_slice($argv, 3);
+
+$matches = function (array $finding, array $exp): bool {
+    if ($finding['file'] !== $exp['file']) {
+        return false;
+    }
+    $text = strtolower($finding['category'] . ' ' . $finding['title'] . ' ' . $finding['explanation']);
+    foreach ($exp['keywords'] as $keyword) {
+        if (str_contains($text, strtolower($keyword))) {
+            return true;
+        }
+    }
+
+    return false;
+};
+
+$hit = [];
+$real = 0;
+$unmatched = [];
+
+foreach ($found as $f) {
+    $isReal = false;
+    foreach ($expected as $e) {
+        if ($matches($f, $e)) {
+            $hit[$e['id']] = true;
+            $isReal = true;
+        }
+    }
+    $isReal ? $real++ : $unmatched[] = $f;
+}
+
+$missed = array_filter($expected, fn ($e) => ! isset($hit[$e['id']]));
+$flaggedClean = array_filter($found, fn ($f) => in_array($f['file'], $cleanFiles, true));
+
+printf("Findings:  %d\n", count($found));
+printf("Recall:    %d/%d\n", count($hit), count($expected));
+printf("Precision: %d/%d\n", $real, count($found));
+printf("Findings on files that should be clean: %d\n", count($flaggedClean));
+
+foreach ($missed as $e) {
+    echo "  MISSED  {$e['id']} in {$e['file']}\n";
+}
+foreach ($unmatched as $f) {
+    echo "  UNMATCHED  {$f['file']}:" . ($f['line'] ?? '-') . "  {$f['title']}  (real issue or false positive? decide by reading)\n";
+}
