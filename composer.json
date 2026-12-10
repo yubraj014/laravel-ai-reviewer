@@ -1,0 +1,22 @@
+{
+    "name": "yubraj/laravel-ai-reviewer",
+    "description": "ai-assisted code review for laravel pull requests",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.0"
+    },
+    "autoload": {
+        "psr-4": { "LaravelAiReviewer\\": "src/" }
+    },
+    "autoload-dev": {
+        "psr-4": { "LaravelAiReviewer\\Tests\\": "tests/" }
+    },
+    "bin": ["bin/review"],
+    "scripts": { "test": "phpunit" }
+}
