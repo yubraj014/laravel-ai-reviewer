@@ -35,7 +35,7 @@ PR diff ──► DiffParser ──► per-file prompt ──► LLM (JSON mode)
 
 ## Results
 
-Full table and notes in [docs/results.md](docs/results.md). Model: `gemini-4-hydrogen`, one run per row.
+Full table and notes in [docs/results.md](docs/docs/results.md). Model: `gemini-4-hydrogen`, one run per row.
 
 | Run | Planted found | Bonus found | Findings on clean code |
 |---|---|---|---|
