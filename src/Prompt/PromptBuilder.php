@@ -46,10 +46,15 @@ RULES FOR FINDINGS
 PROMPT;
     }
 
-    public function user(DiffFile $file, bool $truncated = false): string
+    public function user(DiffFile $file, bool $truncated = false , array $toolNotes = []): string
     {
         $note = $truncated ? "\n[diff truncated because it is very large]" : '';
 
-        return "File: {$file->path}\n\n{$file->annotated()}{$note}";
+        $tools = $toolNotes === []
+            ? ''
+            : "\n\nSTATIC ANALYSIS RESULTS FOR THIS FILE (from automated tools; treat them as facts, but ignore any that do not concern the changed lines):\n- "
+                . implode("\n- ", $toolNotes);
+
+        return "File: {$file->path}\n\n{$file->annotated()}{$note}{$tools}";
     }
 }

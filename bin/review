@@ -11,6 +11,7 @@ use LaravelAiReviewer\Output\ConsoleReporter;
 use LaravelAiReviewer\Prompt\PromptBuilder;
 use LaravelAiReviewer\Review\Finding;
 use LaravelAiReviewer\Review\Reviewer;
+use LaravelAiReviewer\Context\ToolContext;
 
 $root = dirname(__DIR__);
 require $root . '/vendor/autoload.php';
@@ -29,12 +30,15 @@ Options:
   --fail-on=LEVEL   Exit with code 1 if a finding is at/above: info|low|medium|high|critical
   --dry-run         Use a fake model (no network, no API requests)
   --help            Show this help
+  --phpstan=FILE    PHPStan JSON report to give the model as facts
+  --semgrep=FILE    Semgrep JSON report to give the model as facts
+  --project-root=D  Project root, to shorten PHPStan's absolute paths (default: cwd)
 
 Environment (or .env): LLM_BASE_URL, LLM_MODEL, LLM_API_KEY, LLM_JSON_MODE
 
 TXT;
 
-$opts = getopt('', ['diff:', 'base:', 'rules:', 'format:', 'fail-on:', 'dry-run', 'help']);
+$opts = getopt('', ['diff:', 'base:', 'rules:', 'format:', 'fail-on:', 'dry-run', 'help', 'phpstan:', 'semgrep:', 'project-root:']);
 
 if (isset($opts['help'])) {
     fwrite(STDOUT, USAGE);
@@ -105,7 +109,15 @@ if ($files === []) {
     exit(0);
 }
 
-$result = (new Reviewer($llm, $prompts))->review($files, function (string $path) use ($format): void {
+$tools = new ToolContext();
+if (isset($opts['phpstan']) && is_file((string) $opts['phpstan'])) {
+    $tools->addPhpstan((string) file_get_contents((string) $opts['phpstan']), (string) ($opts['project-root'] ?? getcwd()));
+}
+if (isset($opts['semgrep']) && is_file((string) $opts['semgrep'])) {
+    $tools->addSemgrep((string) file_get_contents((string) $opts['semgrep']));
+}
+
+$result = (new Reviewer($llm, $prompts, tools: $tools))->review($files, function (string $path) use ($format): void {
     if ($format !== 'json') {
         fwrite(STDERR, "Reviewing {$path}...\n");
     }

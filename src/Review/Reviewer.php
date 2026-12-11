@@ -8,6 +8,7 @@ use LaravelAiReviewer\Diff\DiffFile;
 use LaravelAiReviewer\Llm\LlmClient;
 use LaravelAiReviewer\Llm\LlmException;
 use LaravelAiReviewer\Prompt\PromptBuilder;
+use LaravelAiReviewer\Context\ToolContext;
 
 final class Reviewer
 {
@@ -16,6 +17,7 @@ final class Reviewer
         private readonly PromptBuilder $prompts,
         private readonly FindingParser $parser = new FindingParser(),
         private readonly int $maxChars = 24000,
+        private readonly ?ToolContext $tools = null,
     ) {
     }
 
@@ -50,7 +52,10 @@ final class Reviewer
             }
 
             try {
-                $raw = $this->llm->complete($this->prompts->system(), $this->prompts->user($view, $truncated));
+              $raw = $this->llm->complete(
+                    $this->prompts->system(),
+                    $this->prompts->user($view, $truncated, $this->tools?->forFile($file->path) ?? []),
+                );
             } catch (LlmException $e) {
                 $errors[] = "{$file->path}: {$e->getMessage()}";
                 continue;
