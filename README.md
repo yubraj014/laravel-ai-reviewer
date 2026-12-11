@@ -11,7 +11,7 @@ Built from scratch in PHP 8.3 with no framework, tests first, using a free-tier 
 - Parses the unified diff and reviews only the lines a PR added.
 - Sends one request per file, with Laravel rules (`rules/laravel.md`) that also say what **not** to flag, to keep false positives down.
 - Never trusts model output. Findings are validated, unknown severities are downgraded to medium, incomplete findings are dropped, and findings on lines that are not in the diff are moved to the summary instead of being pinned to a wrong line.
-- Feeds PHPStan/Larastan results (and optionally Semgrep) into the prompt as facts, so the model reports real errors instead of guessing.
+- Feeds PHPStan/Larastan results  into the prompt as facts, so the model reports real errors instead of guessing.
 - Posts inline comments on the pull request, and falls back to a summary-only review if GitHub rejects a line.
 
 ## How it works
@@ -20,7 +20,7 @@ Built from scratch in PHP 8.3 with no framework, tests first, using a free-tier 
 PR diff ──► DiffParser ──► per-file prompt ──► LLM (JSON mode) ──► FindingParser ──► Reporter
                               ▲                                          │
    rules/laravel.md ──────────┤                                          ├─► console / JSON
-   PHPStan + Semgrep notes ───┘                                          └─► GitHub PR review
+   PHPStan  ───┘                                          └─► GitHub PR review
 ```
 
 | Part | File |
@@ -105,4 +105,4 @@ The suite runs without network access and without an API key. A `FakeClient` sta
 
 ## License
 
-MIT, see [LICENSE](LICENSE) (added in the next step).
+MIT, see [LICENSE](LICENSE).
