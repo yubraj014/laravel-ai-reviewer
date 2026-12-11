@@ -9,13 +9,13 @@ final class ToolContext
     /** @var array<string,list<string>> */
     private array $byFile = [];
 
-    public function addPhpstan(string $json, string $projectRoot): void
+    public function addPhpstan(string $json, string $projectRoot , string $pathPrefix = ''): void
     {
         $data = json_decode($json, true);
         $root = rtrim($projectRoot, '/') . '/';
-
+         $prefix = $pathPrefix === '' ? '' : rtrim($pathPrefix, '/') . '/';
         foreach (($data['files'] ?? []) as $path => $info) {
-            $relative = str_starts_with($path, $root) ? substr($path, strlen($root)) : $path;
+            $relative = $prefix . (str_starts_with($path, $root) ? substr($path, strlen($root)) : $path);
             foreach (($info['messages'] ?? []) as $m) {
                 $this->byFile[$relative][] = sprintf('PHPStan line %d: %s', $m['line'] ?? 0, $m['message'] ?? '');
             }
