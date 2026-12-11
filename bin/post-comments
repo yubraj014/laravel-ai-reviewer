@@ -1,0 +1,47 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use LaravelAiReviewer\GitHub\ReviewPoster;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$file = $argv[1] ?? null;
+$printOnly = in_array('--print', $argv, true);
+
+if ($file === null || ! is_file($file)) {
+    fwrite(STDERR, "Usage: bin/post-comments findings.json [--print]\n");
+    exit(2);
+}
+
+$result = json_decode((string) file_get_contents($file), true);
+if (! is_array($result) || ! isset($result['findings'])) {
+    fwrite(STDERR, "findings.json is not valid review output\n");
+    exit(2);
+}
+
+$poster = new ReviewPoster(
+    (string) getenv('GITHUB_REPOSITORY'),
+    (int) getenv('PR_NUMBER'),
+    (string) getenv('GITHUB_TOKEN'),
+);
+
+$payload = $poster->buildPayload($result);
+
+if ($printOnly) {
+    echo json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";
+    exit(0);
+}
+
+try {
+    $poster->post($payload);
+} catch (RuntimeException $e) {
+    if ($e->getMessage() !== 'inline-rejected') {
+        fwrite(STDERR, $e->getMessage() . "\n");
+        exit(1);
+    }
+    $poster->post($poster->buildPayload($result, false));
+}
+
+echo "Review posted.\n";
