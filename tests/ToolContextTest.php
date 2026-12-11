@@ -35,4 +35,13 @@ final class ToolContextTest extends TestCase
 
         $this->assertSame([], $ctx->forFile('app/A.php'));
     }
+    public function test_phpstan_path_prefix_is_prepended(): void
+    {
+        $json = '{"files":{"/var/www/html/app/A.php":{"errors":1,"messages":[{"message":"Undefined method","line":9}]}}}';
+        $ctx = new ToolContext();
+        $ctx->addPhpstan($json, '/var/www/html', 'src/');
+
+        $this->assertSame(['PHPStan line 9: Undefined method'], $ctx->forFile('src/app/A.php'));
+        $this->assertSame([], $ctx->forFile('app/A.php'));
+    }
 }
