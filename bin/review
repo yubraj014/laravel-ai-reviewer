@@ -33,13 +33,13 @@ Options:
   --phpstan=FILE    PHPStan JSON report to give the model as facts
   --semgrep=FILE    Semgrep JSON report to give the model as facts
   --project-root=D  Project root, to shorten PHPStan's absolute paths (default: cwd)
+  --path-prefix=P   Prefix added to PHPStan paths, e.g. src/ when the app lives in a subfolder
 
 Environment (or .env): LLM_BASE_URL, LLM_MODEL, LLM_API_KEY, LLM_JSON_MODE
 
 TXT;
 
-$opts = getopt('', ['diff:', 'base:', 'rules:', 'format:', 'fail-on:', 'dry-run', 'help', 'phpstan:', 'semgrep:', 'project-root:']);
-
+$opts = getopt('', ['diff:', 'base:', 'rules:', 'format:', 'fail-on:', 'dry-run', 'help', 'phpstan:', 'semgrep:', 'project-root:', 'path-prefix:']);
 if (isset($opts['help'])) {
     fwrite(STDOUT, USAGE);
     exit(0);
@@ -111,7 +111,11 @@ if ($files === []) {
 
 $tools = new ToolContext();
 if (isset($opts['phpstan']) && is_file((string) $opts['phpstan'])) {
-    $tools->addPhpstan((string) file_get_contents((string) $opts['phpstan']), (string) ($opts['project-root'] ?? getcwd()));
+        $tools->addPhpstan(
+        (string) file_get_contents((string) $opts['phpstan']),
+        (string) ($opts['project-root'] ?? getcwd()),
+        (string) ($opts['path-prefix'] ?? ''),
+    );
 }
 if (isset($opts['semgrep']) && is_file((string) $opts['semgrep'])) {
     $tools->addSemgrep((string) file_get_contents((string) $opts['semgrep']));

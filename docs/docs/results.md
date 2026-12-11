@@ -18,3 +18,12 @@
 - The planted issue is the SQL injection (VULN-01). The two bonus issues (missing input validation, unbounded query) were not planted.
 - The clean PR adds the same search feature with validation, the query builder and pagination, and produced no findings.
 - Wording varies between runs even at temperature 0, so the scorer matches on keywords, not exact titles.
+
+### PR 3: undefined method (feature/broken-call)
+
+| Setup | Findings | Caught `Post::newestFirst()` (line 117) |
+|---|---|---|
+| gemini-4-hydrogen alone | 0 | no |
+| gemini-4-hydrogen + PHPStan (level 5) | 1 | yes, HIGH, correct fix |
+
+One run each, so this shows the pipeline works, not a measured rate.
