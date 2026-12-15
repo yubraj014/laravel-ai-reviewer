@@ -9,16 +9,50 @@ permissions:
   contents: read
 
 jobs:
-  phpunit:
+  test:
+    name: PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2','8.3', '8.4']
     steps:
       - uses: actions/checkout@v4
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: ${{ matrix.php }}
           tools: composer
+
+      - name: Find the Composer cache folder
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ matrix.php }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ matrix.php }}-
 
       - run: composer install --no-interaction --prefer-dist --no-progress
 
+      - name: Lint (syntax check)
+        run: |
+          find src tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+          for f in bin/*; do php -l "$f" > /dev/null; done
+
       - run: vendor/bin/phpunit
+
+  # One stable check name for the branch rule, whatever the matrix looks like
+  phpunit:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All test jobs must succeed
+        run: |
+          if [ "${{ needs.test.result }}" != "success" ]; then
+            echo "A test job failed or was skipped."
+            exit 1
+          fi
