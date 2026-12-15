@@ -4,7 +4,7 @@ A GitHub Action that reviews pull requests on Laravel/PHP projects. It reads the
 
 Built from scratch in PHP 8.3 with no framework, tests first, using a free-tier model.
 
-![Inline comment on a pull request](docs/images/pr-inline-comment.png)
+![Inline comment on a pull request](docs/docs/images/)
 
 ## What it does
 
