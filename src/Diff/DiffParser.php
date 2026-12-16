@@ -17,19 +17,15 @@ final class DiffParser
         $inHunk = false;
         $newNo = 0;
 
-        $flush = function () use (&$files, &$path, &$deleted, &$binary, &$lines): void {
-            if ($path !== null && ! $binary) {
-                $files[] = new DiffFile($path, $lines, $deleted);
-            }
-            $path = null;
-            $deleted = false;
-            $binary = false;
-            $lines = [];
-        };
-
         foreach (preg_split('/\R/', $diff) ?: [] as $line) {
             if (str_starts_with($line, 'diff --git ')) {
-                $flush();
+                $file = $this->finish($path, $binary, $lines, $deleted);
+                if ($file !== null) {
+                    $files[] = $file;
+                }
+                $deleted = false;
+                $binary = false;
+                $lines = [];
                 $inHunk = false;
                 $path = preg_match('#^diff --git a/.+? b/(.+)$#', $line, $m) ? $m[1] : null;
                 continue;
@@ -80,8 +76,23 @@ final class DiffParser
             }
         }
 
-        $flush();
+        $file = $this->finish($path, $binary, $lines, $deleted);
+        if ($file !== null) {
+            $files[] = $file;
+        }
 
         return $files;
+    }
+
+    /**
+     * @param list<array{type: string, new: int|null, text: string}> $lines
+     */
+    private function finish(?string $path, bool $binary, array $lines, bool $deleted): ?DiffFile
+    {
+        if ($path === null || $binary) {
+            return null;
+        }
+
+        return new DiffFile($path, $lines, $deleted);
     }
 }
